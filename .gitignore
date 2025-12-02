@@ -1,0 +1,33 @@
+# Secrets and credentials
+.env
+
+# Dataset files
+dataset/
+
+# Training artifacts
+checkpoint/
+cached_features/
+lightning_logs/
+
+# Large dataset files
+*.zip
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyc
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Other files
+.cursorrules
+.knowledge/
+.history/
+sam3_dependencies/
+experiments/
+sam3_dependencies_metadata.json
