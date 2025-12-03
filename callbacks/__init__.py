@@ -1,2 +1,7 @@
-# Callbacks can be imported from poutyne or custom implementations
+"""
+Callbacks for PyTorch Lightning training
+"""
+from .comet_artifact_logger import CometArtifactLogger
+
+__all__ = ['CometArtifactLogger']
 

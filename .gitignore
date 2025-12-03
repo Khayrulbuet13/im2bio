@@ -1,33 +1,82 @@
+# ============================================================
 # Secrets and credentials
+# ============================================================
 .env
 
-# Dataset files
+# ============================================================
+# Dataset files (large, downloaded separately)
+# ============================================================
 dataset/
-
-# Training artifacts
-checkpoint/
-cached_features/
-logs/
-
-# Large dataset files
 *.zip
 
+# ============================================================
+# Model checkpoints (large files)
+# ============================================================
+*.ckpt
+*.pth
+*.pt
+*.h5
+*.safetensors
+
+# Keep experiment configs but ignore checkpoints
+experiments
+experiments/*/checkpoints/
+experiments/*/predictions/
+experiments/*/logs/
+
+# Archive folder
+archived/
+
+
+# ============================================================
+# Training artifacts
+# ============================================================
+cached_features/
+lightning_logs/
+
+# ============================================================
+# SAM3 dependencies (large, uploaded to Kaggle separately)
+# ============================================================
+sam3_dependencies/
+sam3_dependencies_metadata.json
+
+# ============================================================
 # Python cache
+# ============================================================
 __pycache__/
 *.py[cod]
 *.pyc
+*.pyo
+*.egg-info/
+.eggs/
+dist/
+build/
 
-# IDE
+# ============================================================
+# IDE and Editor
+# ============================================================
 .vscode/
 .idea/
-
-# OS
-.DS_Store
-
-# Other files
+*.swp
+*.swo
+*~
 .cursorrules
 .knowledge/
 .history/
-sam3_dependencies/
-experiments/
-sam3_dependencies_metadata.json
+
+# ============================================================
+# OS files
+# ============================================================
+.DS_Store
+Thumbs.db
+
+# ============================================================
+# Jupyter Notebook
+# ============================================================
+.ipynb_checkpoints/
+
+# ============================================================
+# Logs and temporary files
+# ============================================================
+logs/
+logs/slurm/
