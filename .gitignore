@@ -19,7 +19,7 @@ dataset/
 *.safetensors
 
 # Keep experiment configs but ignore checkpoints
-experiments
+experiments/*
 experiments/*/checkpoints/
 experiments/*/predictions/
 experiments/*/logs/
