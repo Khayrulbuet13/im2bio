@@ -95,6 +95,9 @@ class BiomassLightningModule(pl.LightningModule):
             # Attention model can return attention weights
             return self.model(x, return_attention=False)
         else:
+            # Flatten multi-scale features for non-attention model
+            if len(x.shape) == 3:  # (batch_size, num_scales, feature_dim)
+                x = x.flatten(start_dim=1)  # -> (batch_size, num_scales * feature_dim)
             # Regular model only returns predictions
             return self.model(x)
     

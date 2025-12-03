@@ -12,6 +12,7 @@ class Project:
     # Dataset is inside biomass_prediction folder
     data_dir: Path = None
     checkpoint_dir: Path = None
+    logs_dir: Path = None
     # Cached features stored inside dataset folder
     cached_features_dir: Path = None
     sam3_dir: Path = None
@@ -22,6 +23,8 @@ class Project:
             self.data_dir = self.base_dir / 'dataset'
         if self.checkpoint_dir is None:
             self.checkpoint_dir = self.base_dir / 'checkpoint'
+        if self.logs_dir is None:
+            self.logs_dir = self.base_dir / 'logs'
         if self.cached_features_dir is None:
             self.cached_features_dir = self.data_dir / 'cached_features'
         if self.sam3_dir is None:
@@ -29,5 +32,6 @@ class Project:
         
         # create the directories if they don't exist
         self.checkpoint_dir.mkdir(exist_ok=True)
+        self.logs_dir.mkdir(exist_ok=True)
         self.cached_features_dir.mkdir(exist_ok=True, parents=True)
 

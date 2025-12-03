@@ -50,8 +50,8 @@ def parse_args():
     
     # Training
     parser.add_argument('--epochs', type=int, default=100)
-    parser.add_argument('--lr', type=float, default=0.0003)
-    parser.add_argument('--constraint_lambda', type=float, default=1.0)
+    parser.add_argument('--lr', type=float, default=0.001)
+    parser.add_argument('--constraint_lambda', type=float, default=0.05)
     
     # Callbacks
     parser.add_argument('--patience', type=int, default=15)
@@ -69,6 +69,9 @@ def parse_args():
 def main():
     """Main training function"""
     args = parse_args()
+    
+    # Set seed for reproducibility
+    pl.seed_everything(42, workers=True)
     
     # Initialize project
     project = Project()
@@ -185,6 +188,7 @@ def main():
         devices=args.devices,
         callbacks=callbacks,
         logger=logger,
+        default_root_dir=str(project.logs_dir),
         log_every_n_steps=10,
         deterministic=True,
         enable_progress_bar=True

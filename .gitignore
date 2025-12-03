@@ -7,7 +7,7 @@ dataset/
 # Training artifacts
 checkpoint/
 cached_features/
-lightning_logs/
+logs/
 
 # Large dataset files
 *.zip
