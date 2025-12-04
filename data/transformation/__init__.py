@@ -265,6 +265,12 @@ def get_auto_augmentation(image_size=1008):
     )
 
 
+# Import Albumentations augmentation
+from .albumentations_aug import (
+    AlbumentationsAugmentation,
+    get_albumentations_transforms,
+)
+
 # Export main classes and functions
 __all__ = [
     'BiomassAugmentation',
@@ -274,4 +280,7 @@ __all__ = [
     'get_medium_augmentation',
     'get_heavy_augmentation',
     'get_auto_augmentation',
+    # Albumentations (for ResNet50 on-the-fly augmentation)
+    'AlbumentationsAugmentation',
+    'get_albumentations_transforms',
 ]

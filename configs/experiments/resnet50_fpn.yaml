@@ -1,0 +1,64 @@
+# Experiment: ResNet50 + FPN with Albumentations Augmentation
+# Description: Trainable ResNet50 + FPN encoder with attention-based regressor
+
+exp_id: resnet50_fpn
+name: baseline_v1
+description: "ResNet50 + FPN (trainable) with attention model and Albumentations augmentation"
+
+# Data configuration
+data:
+  train_csv: "dataset/train.csv"
+  data_dir: "dataset"
+  batch_size: 8  # Lower batch size due to larger images and trainable backbone
+  val_size: 0.2
+  stratify_by: State
+  num_workers: 4
+  image_size: 2000  # Square size after padding (2000x2000)
+  normalize_targets: false
+
+# Model configuration
+model:
+  encoder_pretrained: true  # Use ImageNet pretrained ResNet50
+  encoder_trainable: true   # Fine-tune the encoder during training
+  use_attention: true       # Use attention-based regressor
+  hidden_dims: [512, 256, 128]  # Used for MLP heads in attention model
+  dropout: 0.3
+  num_heads: 8
+
+# Training configuration
+training:
+  epochs: 10
+  lr: 0.0001  # Lower LR for fine-tuning pretrained backbone
+  constraint_lambda: 0.05
+  patience: 15
+  accelerator: auto
+  devices: 1
+
+# Target weights (competition metric)
+target_weights:
+  Dry_Total_g: 0.5
+  GDM_g: 0.2
+  Dry_Green_g: 0.1
+  Dry_Dead_g: 0.1
+  Dry_Clover_g: 0.1
+
+# Reproducibility
+seed: 42
+
+# Logging
+logging:
+  use_comet: false
+  log_every_n_steps: 10
+
+# Notes
+notes: |
+  ResNet50 + FPN baseline with full augmentation pipeline:
+  - Backbone: ResNet50 (ImageNet pretrained, trainable)
+  - FPN: Feature Pyramid Network with 4 scales (256 channels each)
+  - Input: 2000x2000 images (resized from 2000x1000, then center-padded)
+  - Augmentation: Albumentations (flips, color jitter, noise, blur, weather effects)
+  - Model: AttentionBiomassRegressor (8-head attention)
+  - Loss: Constraint-aware MSE (λ=0.05) with target weighting
+  - Expected: Slower than cached SAM3 but potentially better performance
+  - Memory: ~8GB GPU memory per image (batch_size=8 for 24GB GPU)
+

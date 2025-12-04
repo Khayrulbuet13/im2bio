@@ -54,11 +54,11 @@ class WeightedR2Metric:
             predictions: Predicted values (batch_size, 5) - can be tensor or numpy
             targets: True values (batch_size, 5) - can be tensor or numpy
         """
-        # Convert to numpy if tensor
+        # Convert to numpy if tensor (convert to float32 first for BFloat16 compatibility)
         if torch.is_tensor(predictions):
-            predictions = predictions.detach().cpu().numpy()
+            predictions = predictions.detach().float().cpu().numpy()
         if torch.is_tensor(targets):
-            targets = targets.detach().cpu().numpy()
+            targets = targets.detach().float().cpu().numpy()
         
         self.all_predictions.append(predictions)
         self.all_targets.append(targets)
@@ -115,11 +115,11 @@ class WeightedR2Metric:
         Returns:
             Weighted R² score
         """
-        # Convert to numpy if tensor
+        # Convert to numpy if tensor (convert to float32 first for BFloat16 compatibility)
         if torch.is_tensor(predictions):
-            predictions = predictions.detach().cpu().numpy()
+            predictions = predictions.detach().float().cpu().numpy()
         if torch.is_tensor(targets):
-            targets = targets.detach().cpu().numpy()
+            targets = targets.detach().float().cpu().numpy()
         
         # Compute R² for each target
         r2_scores = []
@@ -162,11 +162,11 @@ def compute_individual_r2(predictions, targets):
     Returns:
         Dictionary with R² score for each target
     """
-    # Convert to numpy if tensor
+    # Convert to numpy if tensor (convert to float32 first for BFloat16 compatibility)
     if torch.is_tensor(predictions):
-        predictions = predictions.detach().cpu().numpy()
+        predictions = predictions.detach().float().cpu().numpy()
     if torch.is_tensor(targets):
-        targets = targets.detach().cpu().numpy()
+        targets = targets.detach().float().cpu().numpy()
     
     target_names = [
         'Dry_Total_g', 'GDM_g', 'Dry_Green_g', 'Dry_Dead_g', 'Dry_Clover_g'

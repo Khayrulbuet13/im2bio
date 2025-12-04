@@ -5,6 +5,7 @@ import torch
 import pytorch_lightning as pl
 from .BiomassRegressor import BiomassRegressor
 from .AttentionBiomassRegressor import AttentionBiomassRegressor
+from .resnet50_fpn_encoder import ResNet50FPNEncoder
 from losses import ConstraintAwareLoss
 from metrics import WeightedR2Metric, compute_individual_r2
 
@@ -18,18 +19,18 @@ class BiomassLightningModule(pl.LightningModule):
     
     def __init__(
         self,
-        input_dim=256,
         hidden_dims=[512, 256, 128],
         dropout=0.3,
         lr=0.001,
         constraint_lambda=1.0,
         target_weights=None,
         use_attention=False,
-        num_heads=8
+        num_heads=8,
+        encoder_trainable=True,
+        encoder_pretrained=True
     ):
         """
         Args:
-            input_dim: Dimension of input features (int for single-scale, tuple for multi-scale)
             hidden_dims: List of hidden layer dimensions (only used for non-attention model)
             dropout: Dropout probability
             lr: Learning rate
@@ -37,11 +38,25 @@ class BiomassLightningModule(pl.LightningModule):
             target_weights: Weights for each target (default: competition weights)
             use_attention: Whether to use attention-based regressor
             num_heads: Number of attention heads (only used if use_attention=True)
+            encoder_trainable: Whether to fine-tune the ResNet50 backbone
+            encoder_pretrained: Whether to use ImageNet pretrained weights
         """
         super().__init__()
         
         # Save hyperparameters
         self.save_hyperparameters()
+        
+        # Initialize ResNet50 FPN encoder
+        print(f"Initializing ResNet50 FPN encoder...")
+        self.encoder = ResNet50FPNEncoder(
+            pretrained=encoder_pretrained,
+            trainable=encoder_trainable,
+            fpn_out_channels=256
+        )
+        print(f"ResNet50 FPN encoder initialized. Output shape: (4, 256)")
+        
+        # ResNet50 FPN always outputs (4, 256)
+        input_dim = (4, 256)
         
         # Model selection based on use_attention flag
         if use_attention:
@@ -89,22 +104,39 @@ class BiomassLightningModule(pl.LightningModule):
         self.validation_step_outputs = []
     
     def forward(self, x):
-        """Forward pass"""
+        """
+        Forward pass.
+        
+        Args:
+            x: Raw images (batch_size, 3, H, W)
+        
+        Returns:
+            predictions: (batch_size, 5) biomass target predictions
+        """
+        # Extract features using ResNet50 FPN encoder
+        # x is raw images: (batch_size, 3, H, W)
+        features = self.encoder(x)  # -> (batch_size, 4, 256)
+        
         # Handle both attention and non-attention models
         if self.hparams.use_attention:
             # Attention model can return attention weights
-            return self.model(x, return_attention=False)
+            return self.model(features, return_attention=False)
         else:
             # Flatten multi-scale features for non-attention model
-            if len(x.shape) == 3:  # (batch_size, num_scales, feature_dim)
-                x = x.flatten(start_dim=1)  # -> (batch_size, num_scales * feature_dim)
+            if len(features.shape) == 3:  # (batch_size, num_scales, feature_dim)
+                features = features.flatten(start_dim=1)  # -> (batch_size, num_scales * feature_dim)
             # Regular model only returns predictions
-            return self.model(x)
+            return self.model(features)
     
     def training_step(self, batch, batch_idx):
-        """Training step"""
-        features, targets = batch
-        predictions = self(features)
+        """
+        Training step.
+        
+        Args:
+            batch: Tuple of (images, targets) where images are raw RGB images
+        """
+        images, targets = batch
+        predictions = self(images)
         
         # Compute loss with components
         loss_dict = self.criterion(predictions, targets, return_components=True)
@@ -129,26 +161,30 @@ class BiomassLightningModule(pl.LightningModule):
     
     def validation_step(self, batch, batch_idx):
         """Validation step"""
-        features, targets = batch
+        images, targets = batch
+        
+        # Extract features using encoder
+        features = self.encoder(images)
         
         # Get predictions (and optionally attention weights for analysis)
         if self.hparams.use_attention:
             predictions, attention_weights = self.model(features, return_attention=True)
             # Store attention weights for first batch only (for visualization)
             if batch_idx == 0:
-                self.log('val_attn_mean', attention_weights.mean(), prog_bar=False)
+                self.log('val_attn_mean', attention_weights.mean(), prog_bar=False, sync_dist=True)
         else:
-            predictions = self(features)
+            # Use forward method which handles encoder
+            predictions = self(images)
             attention_weights = None
         
         # Compute loss
         loss_dict = self.criterion(predictions, targets, return_components=True)
         loss = loss_dict['total_loss']
         
-        # Log losses
-        self.log('val_loss', loss, prog_bar=True)
-        self.log('val_pred_loss', loss_dict['prediction_loss'], prog_bar=False)
-        self.log('val_constraint_penalty', loss_dict['constraint_penalty'], prog_bar=False)
+        # Log losses (sync_dist for multi-GPU)
+        self.log('val_loss', loss, prog_bar=True, sync_dist=True)
+        self.log('val_pred_loss', loss_dict['prediction_loss'], prog_bar=False, sync_dist=True)
+        self.log('val_constraint_penalty', loss_dict['constraint_penalty'], prog_bar=False, sync_dist=True)
         
         # Store for epoch-end computation
         output_dict = {
@@ -173,10 +209,10 @@ class BiomassLightningModule(pl.LightningModule):
         self.val_metric.update(all_predictions, all_targets)
         val_r2_dict = self.val_metric.compute(return_individual=True)
         
-        # Log metrics
-        self.log('val_r2', val_r2_dict['weighted_r2'], prog_bar=True)
+        # Log metrics (sync_dist for multi-GPU)
+        self.log('val_r2', val_r2_dict['weighted_r2'], prog_bar=True, sync_dist=True)
         for name, score in val_r2_dict['individual_r2'].items():
-            self.log(f'val_r2_{name}', score, prog_bar=False)
+            self.log(f'val_r2_{name}', score, prog_bar=False, sync_dist=True)
         
         # Clear stored outputs
         self.validation_step_outputs.clear()
@@ -201,6 +237,6 @@ class BiomassLightningModule(pl.LightningModule):
     
     def predict_step(self, batch, batch_idx):
         """Prediction step for inference"""
-        features, _ = batch
-        return self(features)
+        images, _ = batch
+        return self(images)
 

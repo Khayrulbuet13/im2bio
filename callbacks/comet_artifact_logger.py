@@ -161,16 +161,18 @@ class CometArtifactLogger(pl.Callback):
 
                 try:
                     relative_path = py_file.relative_to(self.project.base_dir)
-                    experiment.log_code(str(py_file), file_name=str(relative_path))
+                    # Use file_name as keyword-only argument (don't pass file path as positional)
+                    experiment.log_code(file_name=str(relative_path))
                 except Exception as e:
-                    print(f"Warning: Could not log {py_file}: {e}")
+                    print(f"Warning: Could not log {relative_path}: {e}")
 
         # Also log main.py and Project.py if they exist
-        for script in ['main.py', 'Project.py', 'utils.py']:
+        for script in ['main.py', 'main_resnet50.py', 'Project.py', 'utils.py']:
             script_path = self.project.base_dir / script
             if script_path.exists():
                 try:
-                    experiment.log_code(str(script_path), file_name=script)
+                    # Use file_name as keyword-only argument
+                    experiment.log_code(file_name=script)
                 except Exception as e:
                     print(f"Warning: Could not log {script}: {e}")
 
