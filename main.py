@@ -49,11 +49,11 @@ Examples:
   python main.py --config configs/experiments/exp_vr2_63.yaml --new_exp
         """
     )
-    
+
     # Config file (required)
     parser.add_argument('--config', type=str, required=True,
                         help='Path to YAML configuration file')
-    
+
     # Experiment tracking
     parser.add_argument('--exp_id', type=str, default=None,
                         help='Experiment ID (auto-generated if not provided)')
@@ -61,19 +61,19 @@ Examples:
                         help='Experiment name suffix')
     parser.add_argument('--new_exp', action='store_true',
                         help='Auto-generate new experiment ID')
-    
+
     # CLI overrides for data config
     parser.add_argument('--batch_size', type=int, default=None)
     parser.add_argument('--val_size', type=float, default=None)
     parser.add_argument('--stratify_by', type=str, default=None)
     parser.add_argument('--num_workers', type=int, default=None)
     parser.add_argument('--features_subdir', type=str, default=None)
-    
+
     # CLI overrides for model config
     parser.add_argument('--hidden_dims', type=int, nargs='+', default=None)
     parser.add_argument('--dropout', type=float, default=None)
     parser.add_argument('--num_heads', type=int, default=None)
-    
+
     # CLI overrides for training config
     parser.add_argument('--epochs', type=int, default=None)
     parser.add_argument('--lr', type=float, default=None)
@@ -81,11 +81,11 @@ Examples:
     parser.add_argument('--patience', type=int, default=None)
     parser.add_argument('--accelerator', type=str, default=None)
     parser.add_argument('--devices', type=int, default=None)
-    
+
     # Logging override
     parser.add_argument('--no_comet', action='store_true',
                         help='Disable Comet ML logging')
-    
+
     return parser.parse_args()
 
 
@@ -102,7 +102,7 @@ def apply_cli_overrides(config: dict, args) -> dict:
         config.setdefault('data', {})['num_workers'] = args.num_workers
     if args.features_subdir is not None:
         config.setdefault('data', {})['features_subdir'] = args.features_subdir
-    
+
     # Model overrides
     if args.hidden_dims is not None:
         config.setdefault('model', {})['hidden_dims'] = args.hidden_dims
@@ -110,7 +110,7 @@ def apply_cli_overrides(config: dict, args) -> dict:
         config.setdefault('model', {})['dropout'] = args.dropout
     if args.num_heads is not None:
         config.setdefault('model', {})['num_heads'] = args.num_heads
-    
+
     # Training overrides
     if args.epochs is not None:
         config.setdefault('training', {})['epochs'] = args.epochs
@@ -124,11 +124,11 @@ def apply_cli_overrides(config: dict, args) -> dict:
         config.setdefault('training', {})['accelerator'] = args.accelerator
     if args.devices is not None:
         config.setdefault('training', {})['devices'] = args.devices
-    
+
     # Logging overrides
     if args.no_comet:
         config.setdefault('logging', {})['use_comet'] = False
-    
+
     return config
 
 
@@ -136,22 +136,22 @@ def main():
     """Main training function"""
     args = parse_args()
     project = Project()
-    
+
     # Load YAML configuration
     print("=" * 60)
     print("Loading configuration...")
     print("=" * 60)
-    
+
     config = load_yaml_config(Path(args.config))
     print(f"Loaded config: {args.config}")
-    
+
     # Apply CLI overrides
     config = apply_cli_overrides(config, args)
-    
+
     # Set seed for reproducibility
     seed = config.get('seed', 42)
     pl.seed_everything(seed, workers=True)
-    
+
     # Determine experiment ID
     if args.exp_id:
         exp_id = args.exp_id
@@ -166,7 +166,7 @@ def main():
             exp_id = config_name.split('_')[0]
         else:
             exp_id = get_next_exp_id(project.experiments_dir)
-    
+
     # Determine base experiment folder name (without version)
     if args.exp_name:
         exp_folder_base = f"{exp_id}_{args.exp_name}"
@@ -174,42 +174,42 @@ def main():
         exp_folder_base = f"{exp_id}_{config['name']}"
     else:
         exp_folder_base = exp_id
-    
+
     # Get versioned experiment folder name (e.g., exp_vr2_63_reproduce_vr2_63_v1)
     exp_folder_name = get_next_version(project.experiments_dir, exp_folder_base)
-    
+
     config['exp_id'] = exp_id
     config['exp_folder_name'] = exp_folder_name
-    
+
     exp_dir = project.get_experiment_dir(exp_folder_name)
     git_hash = get_git_hash(project.base_dir)
-    
+
     print(f"\nExperiment ID: {exp_id}")
     print(f"Experiment folder: {exp_dir}")
     print(f"Experiment name: {exp_folder_name}")
     print(f"Git hash: {git_hash}")
-    
+
     print_config(config)
-    
+
     # Extract config sections
     data_config = config.get('data', {})
     model_config = config.get('model', {})
     training_config = config.get('training', {})
     logging_config = config.get('logging', {})
-    
+
     # Setup data module with cached features
     print("\nSetting up data module (cached SAM3 features)...")
-    
+
     # Path to cached features
     features_subdir = data_config.get('features_subdir', None)
     if features_subdir:
         metadata_csv = project.cached_features_dir / features_subdir / 'train_features_metadata.csv'
     else:
         metadata_csv = project.cached_features_dir / 'train_features_metadata.csv'
-    
+
     if not check_metadata_file(metadata_csv):
         return
-    
+
     data_module = CachedDataModule(
         metadata_csv=metadata_csv,
         batch_size=data_config.get('batch_size', 32),
@@ -219,18 +219,18 @@ def main():
         normalize_targets=data_config.get('normalize_targets', False),
         random_state=seed,
     )
-    
+
     # Get input dimension
     data_module.setup()
     input_dim = data_module.get_input_dim()
     print(f"Input dimension: {input_dim}")
-    
+
     config.setdefault('model', {})['input_dim'] = input_dim
-    
+
     # Setup model
     print("Setting up model...")
     use_attention = model_config.get('use_attention', False)
-    
+
     if use_attention:
         print("Using attention-based regressor")
         if not isinstance(input_dim, tuple):
@@ -239,7 +239,7 @@ def main():
                 f"Expected tuple (num_scales, feature_dim), got {input_dim}. "
                 f"Specify features_subdir with multi-scale features in config."
             )
-    
+
     model = BiomassLightningModule(
         input_dim=input_dim,
         hidden_dims=model_config.get('hidden_dims', [512, 256, 128]),
@@ -249,14 +249,14 @@ def main():
         use_attention=use_attention,
         num_heads=model_config.get('num_heads', 8)
     )
-    
+
     # Print model info
     total_params = sum(p.numel() for p in model.parameters())
     print(f"Total parameters: {total_params:,}")
-    
+
     # Setup callbacks
     checkpoint_dir = exp_dir / "checkpoints"
-    
+
     callbacks = [
         ModelCheckpoint(
             dirpath=checkpoint_dir,
@@ -280,7 +280,7 @@ def main():
             project=project
         )
     ]
-    
+
     # Setup logger
     logger = None
     use_comet = logging_config.get('use_comet', True)
@@ -300,10 +300,10 @@ def main():
             print(f"View experiment at: https://www.comet.com/{comet_config['workspace']}/{comet_config['project_name']}")
         else:
             print("Warning: Comet logging disabled (set COMET_* vars in .env)")
-    
+
     # Setup trainer
     print("\nInitializing trainer...")
-    
+
     trainer = pl.Trainer(
         max_epochs=training_config.get('epochs', 100),
         accelerator=training_config.get('accelerator', 'auto'),
@@ -315,14 +315,14 @@ def main():
         deterministic=True,
         enable_progress_bar=True
     )
-    
+
     # Train
     print("\n" + "="*60)
     print("Starting training...")
     print("="*60 + "\n")
-    
+
     trainer.fit(model, data_module)
-    
+
     # Print best results
     print("\n" + "="*60)
     print("Training complete!")

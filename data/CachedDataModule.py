@@ -9,10 +9,10 @@ from .BiomassDataset import BiomassDataset, create_train_val_split
 class CachedDataModule(pl.LightningDataModule):
     """
     PyTorch Lightning DataModule for biomass prediction using pre-cached SAM3 features.
-    
+
     Handles data loading, train/val split, and dataloader creation.
     """
-    
+
     def __init__(
         self,
         metadata_csv,
@@ -37,7 +37,7 @@ class CachedDataModule(pl.LightningDataModule):
         """
         super().__init__()
         self.save_hyperparameters()
-        
+
         self.metadata_csv = metadata_csv
         self.batch_size = batch_size
         self.val_size = val_size
@@ -46,10 +46,10 @@ class CachedDataModule(pl.LightningDataModule):
         self.normalize_targets = normalize_targets
         self.stratify_by = stratify_by
         self.random_state = random_state
-        
+
         self.train_dataset = None
         self.val_dataset = None
-    
+
     def setup(self, stage=None):
         """
         Setup datasets for training and validation.
@@ -62,18 +62,18 @@ class CachedDataModule(pl.LightningDataModule):
             random_state=self.random_state,
             stratify_by=self.stratify_by
         )
-        
+
         # Create datasets
         self.train_dataset = BiomassDataset(
             train_df,
             normalize_targets=self.normalize_targets
         )
-        
+
         self.val_dataset = BiomassDataset(
             val_df,
             normalize_targets=self.normalize_targets
         )
-    
+
     def train_dataloader(self):
         """Return training dataloader"""
         return DataLoader(
@@ -84,7 +84,7 @@ class CachedDataModule(pl.LightningDataModule):
             pin_memory=self.pin_memory,
             persistent_workers=self.num_workers > 0
         )
-    
+
     def val_dataloader(self):
         """Return validation dataloader"""
         return DataLoader(
@@ -95,21 +95,21 @@ class CachedDataModule(pl.LightningDataModule):
             pin_memory=self.pin_memory,
             persistent_workers=self.num_workers > 0
         )
-    
+
     def get_input_dim(self):
         """
         Get the feature dimension from the dataset.
-        
+
         Returns:
             For single-scale features: int (e.g., 256)
             For multi-scale features: tuple (num_scales, feature_dim) (e.g., (4, 256))
         """
         if self.train_dataset is None:
             self.setup()
-        
+
         # Get first sample to determine input dimension
         sample_features, _ = self.train_dataset[0]
-        
+
         # Return shape as-is (handles both single and multi-scale)
         if len(sample_features.shape) == 1:
             # Single-scale: (feature_dim,)

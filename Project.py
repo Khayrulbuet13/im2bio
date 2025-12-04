@@ -44,14 +44,14 @@ class Project:
             self.submissions_dir = self.base_dir / 'submissions'
         if self.sam3_dir is None:
             self.sam3_dir = Path(__file__).parents[1] / 'sam3'
-        
+
         # Create directories if they don't exist
         self.checkpoint_dir.mkdir(exist_ok=True)
         self.cached_features_dir.mkdir(exist_ok=True, parents=True)
         self.experiments_dir.mkdir(exist_ok=True)
         self.configs_dir.mkdir(exist_ok=True)
         self.submissions_dir.mkdir(exist_ok=True)
-    
+
     def get_experiment_dir(self, exp_folder_name: str) -> Path:
         """Get or create experiment directory"""
         exp_dir = self.experiments_dir / exp_folder_name
