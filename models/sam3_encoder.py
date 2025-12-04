@@ -118,6 +118,55 @@ class SAM3FeatureExtractor(nn.Module):
         
         return features.squeeze(0)  # Remove batch dimension -> (4, 256)
     
+    @torch.no_grad()
+    def extract_spatial_features(self, image_path):
+        """
+        Extract raw spatial features from an image using SAM3's frozen encoder.
+        Returns spatial feature maps WITHOUT global average pooling for visualization.
+        
+        Args:
+            image_path: Path to image file
+            
+        Returns:
+            Dictionary mapping scale to spatial features.
+            Typically returns 3-4 scales depending on SAM3 configuration:
+            {
+                4.0: (256, 288, 288),  # finest resolution
+                2.0: (256, 144, 144),
+                1.0: (256, 72, 72),
+                0.5: (256, 36, 36)     # coarsest resolution (may not be present)
+            }
+        """
+        # Preprocess image
+        image_tensor = self.preprocess_image(image_path).to(self.device)
+        
+        # Extract multi-scale features from visual backbone
+        with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            # Get visual features from backbone
+            backbone_out = self.model.backbone.forward_image(image_tensor)
+            
+            # Get ALL pyramid features - spatial features WITHOUT pooling
+            pyramid_features = backbone_out['backbone_fpn']
+            
+            # Map scale names to features based on actual number of scales returned
+            # SAM3 may return 3 or 4 scales depending on configuration
+            num_scales = len(pyramid_features)
+            if num_scales == 4:
+                scale_names = [4.0, 2.0, 1.0, 0.5]
+            elif num_scales == 3:
+                scale_names = [4.0, 2.0, 1.0]
+            else:
+                # Fallback: generate scale names based on number of features
+                scale_names = [float(2**(2-i)) for i in range(num_scales)]
+            
+            spatial_features = {}
+            for scale_name, feat in zip(scale_names, pyramid_features):
+                # Convert to CPU and numpy, remove batch dimension
+                # feat shape: (B, 256, H, W) -> (256, H, W)
+                spatial_features[scale_name] = feat.squeeze(0).cpu().float().numpy()
+        
+        return spatial_features
+    
     def forward(self, x):
         """
         Forward pass for compatibility with nn.Module.

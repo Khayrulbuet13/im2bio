@@ -86,10 +86,10 @@ apply_aug(A.ColorJitter(0.4,0.4,0.4,0.1, p=1), "color_jitter")
 apply_aug(A.ToGray(p=1), "grayscale")
 
 # 6 Channel Dropout
-apply_aug(A.ChannelDropout(num_channels_range=(1,1), p=1), "channel_dropout")
+apply_aug(A.ChannelDropout(channel_drop_range=(1,1), p=1), "channel_dropout")
 
 # 7 Gaussian Noise
-apply_aug(A.GaussNoise(var_limit=(40, 40), p=1), "gaussian_noise")
+apply_aug(A.GaussNoise(var_limit=(10.0, 50.0), mean=0, p=1), "gaussian_noise")
 
 # 8 Gaussian Blur
 apply_aug(A.GaussianBlur(blur_limit=7, p=1), "gaussian_blur")
@@ -148,7 +148,7 @@ save_grid(f_out, "fourier_mix.png")
 apply_aug(A.RandomShadow(p=1), "random_shadow")
 
 # 15 RandomFog
-apply_aug(A.RandomFog(fog_coef_lower=0.2, fog_coef_upper=0.4, p=1), "random_fog")
+apply_aug(A.RandomFog(fog_coef_limit=(0.2, 0.4), p=1), "random_fog")
 
 # 16 Sun Flare
 apply_aug(A.RandomSunFlare(flare_roi=(0,0,1,1), p=1), "sun_flare")
@@ -161,8 +161,8 @@ apply_aug(A.Compose([
     A.HueSaturationValue(40,50,40,p=1),
     A.RandomBrightnessContrast(0.6,0.6,p=1),
     A.GaussianBlur(blur_limit=11,p=1),
-    A.GaussNoise(var_limit=120,p=1),
-    A.RandomFog(fog_coef_lower=0.1, fog_coef_upper=0.4, p=0.7),
+    A.GaussNoise(var_limit=(50.0, 150.0), mean=0, p=1),
+    A.RandomFog(fog_coef_limit=(0.1, 0.4), p=0.7),
 ]), "domain_randomization")
 
 print("DONE! 19 files saved (1 baseline + 18 augmentations) in:", OUTPUT_FOLDER)
