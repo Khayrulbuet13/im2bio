@@ -1,0 +1,88 @@
+# Phase 1: Synthetic Segmentation Training
+# Train dual-head DeepLab on synthetic data for segmentation + height prediction
+
+exp_id: phase1_synthetic
+name: deeplabv3_xception65_dualhead
+description: "Phase 1: Train segmentation model on synthetic grass/clover/weed data"
+
+phase: 1_segmentation
+task: synthetic_segmentation
+num_classes: 4  # background, grass, clover, weed
+
+# Data configuration
+data:
+  data_dir: "dataset/synthetic/generated"
+  batch_size: 8  # Conservative for memory safety (8 per GPU, 32 total / 4 GPUs)
+  val_size: 0.2
+  num_workers: 4
+  image_size: 768  # Paper uses 768x768 crops
+
+# Model configuration
+model:
+  backbone: xception65  # Paper uses Xception-65
+  num_classes: 4
+  pretrained: true  # Use ImageNet pretrained weights
+  output_stride: 16  # Encoder output stride (standard for DeepLabv3+)
+  atrous_rates: [6, 12, 18]  # Paper's atrous rates for ASPP
+  multi_scale: [1.0, 0.75, 0.5]  # Multi-scale processing at 100%, 75%, 50%
+
+# Training configuration (from paper)
+training:
+  lr: 7.3e-6  # Scaled from 1e-5 for batch=32 (linear scaling rule: 32/44 ≈ 0.73x)
+  weight_decay: 4e-6  # Paper's weight decay
+  optimizer: Adam  # Paper uses Adam optimizer
+  epochs: 300  # Simplified: just use epochs (covers 20k iterations)
+  accumulate_grad_batches: 4  # Simulate batch=128 (8×4 GPUs×4 accum = 128 effective)
+  accelerator: auto
+  devices: 4  # Using 4 GPUs (paper used 4 GPUs)
+  strategy: "ddp_find_unused_parameters_true"  # DDP with unused parameter detection
+  precision: "16-mixed"  # Use mixed precision to save memory
+  gradient_clip_val: null
+
+# Callbacks
+callbacks:
+  early_stopping:
+    enabled: true
+    monitor: val_miou
+    patience: 10
+    mode: max
+    check_on_train_epoch_end: false  # Only check after validation runs
+    strict: false  # Allow resuming without metric initially
+  
+  model_checkpoint:
+    enabled: true
+    monitor: val_miou
+    mode: max
+    save_top_k: 3
+    filename: "phase1-synthetic-{epoch:02d}-{val_miou:.4f}"
+
+# Reproducibility
+seed: 42
+
+# Logging
+logging:
+  use_comet: true
+  log_every_n_steps: 100
+  save_visualizations: true
+
+# Validation target
+validation_target:
+  min_miou: 0.7  # Minimum IoU to consider training successful
+
+# Notes
+notes: |
+  Phase 1: Train segmentation model on synthetic data (Memory-optimized config)
+  - Architecture: DeepLabV3+ with Xception-65 backbone
+  - Dual-head: segmentation + height prediction
+  - 4 classes: background, grass, clover, weed
+  - Combined loss: CE(segmentation) + sqrt(MSE(height))
+  - Training: Adam optimizer, 20k iterations, batch=32 (8×4 GPUs)
+  - Gradient accumulation: 4 steps → effective batch=128
+  - Learning rate: 7.3e-6 (scaled for effective batch=128)
+  - Mixed precision (fp16) to reduce memory usage
+  - Multi-scale inference at [100%, 75%, 50%] and average
+  - ASPP atrous rates: [6, 12, 18], encoder output stride: 16
+  - Conservative memory usage: ~12GB per GPU
+  - Goal: Learn vegetation features for transfer to real images
+
+

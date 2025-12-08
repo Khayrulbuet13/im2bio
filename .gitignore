@@ -82,6 +82,8 @@ logs/
 logs/slurm/
 
 # ============================================================
-# Feature visualizations
+# Others
 # ============================================================
 feature_visualizations/
+SemiSupGrassClover/
+sensors-21-00175.pdf

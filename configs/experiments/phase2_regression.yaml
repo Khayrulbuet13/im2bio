@@ -1,0 +1,83 @@
+# Phase 2: Biomass Regression Training
+# Train regression head on top of frozen segmentation model
+
+exp_id: phase2_regression
+name: biomass_from_segmentation
+description: "Phase 2: Convert segmentation pixel counts to biomass predictions"
+
+phase: 2_regression
+task: biomass_prediction
+
+# Data configuration
+data:
+  train_csv: "dataset/train.csv"
+  data_dir: "dataset"
+  batch_size: 32  # Can be larger than Phase 1 (frozen segmentation)
+  val_size: 0.2
+  stratify_by: State
+  num_workers: 4
+  image_size: 768  # Same as Phase 1
+  normalize_targets: false
+
+# Model configuration
+model:
+  segmentation_ckpt: "experiments/phase1_segmentation_deeplabv3plus_xception65_v1/checkpoints/best.ckpt"  # UPDATE THIS PATH
+  freeze_segmentation: true
+  hidden_dims: [64, 128]  # Small regression head
+  dropout: 0.3
+  
+  # Multi-scale inference (paper's approach)
+  use_multiscale_inference: true
+  multiscale_scales: [0.5, 0.75, 1.0]  # Paper's scales
+
+# Training configuration
+training:
+  epochs: 50  # Shorter than Phase 1 (only training small head)
+  lr: 1.0e-4  # Higher than Phase 1 (small model, easy to train)
+  constraint_lambda: 0.05
+  accelerator: auto
+  devices: 1
+  strategy: "auto"
+  precision: "32-true"
+
+# Target weights (competition metric)
+target_weights:
+  Dry_Total_g: 0.5
+  GDM_g: 0.2
+  Dry_Green_g: 0.1
+  Dry_Dead_g: 0.1
+  Dry_Clover_g: 0.1
+
+# Callbacks
+callbacks:
+  early_stopping:
+    enabled: true
+    monitor: val_r2
+    patience: 10
+    mode: max
+  
+  model_checkpoint:
+    enabled: true
+    monitor: val_r2
+    mode: max
+    save_top_k: 3
+    filename: "phase2-reg-{epoch:02d}-{val_r2:.4f}"
+
+# Reproducibility
+seed: 42
+
+# Logging
+logging:
+  use_comet: false
+  log_every_n_steps: 50
+
+# Notes
+notes: |
+  Phase 2 of two-phase approach:
+  - Use frozen segmentation from Phase 1
+  - Train lightweight regression head: pixel ratios → biomass
+  - Much faster than Phase 1 (only ~10K parameters to train)
+  - Use multi-scale inference for best results
+  - Expected: R² comparable to ResNet50 baseline
+
+
